@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Short-lived Wi-Fi accounts for guests: an API that issues them and answers FreeRADIUS",
+  "description": "Wi-Fi accounts for guests: an API that issues them and answers FreeRADIUS",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "build": "tsc",

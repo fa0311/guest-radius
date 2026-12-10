@@ -10,17 +10,14 @@ eap {
 		tls_max_version = "1.2"
 	}
 
-	# use_tunneled_reply hands the Session-Timeout of the inner-tunnel site to the access point.
 	peap {
 		tls = tls-common
 		default_eap_type = mschapv2
-		use_tunneled_reply = yes
 		virtual_server = "inner-tunnel"
 	}
 
 	ttls {
 		tls = tls-common
-		use_tunneled_reply = yes
 		virtual_server = "inner-tunnel"
 	}
 

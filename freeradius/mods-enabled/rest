@@ -2,13 +2,13 @@
 rest {
 	connect_uri = "$ENV{GUEST_RADIUS_URL}"
 
-	# Answers the password to check and how long the device may stay, or 404/403 to turn it away.
+	# Answers the password to check, or 404/403 to turn the device away.
 	authorize {
 		uri = "${..connect_uri}/radius/%{User-Name}/%{outer.request:Calling-Station-Id}"
 		method = 'get'
 	}
 
-	# Tells that the password was right, which is what starts the account's time limit.
+	# Tells that the password was right, which is what makes the device count against the limit.
 	post-auth {
 		uri = "${..connect_uri}/radius/%{User-Name}/%{outer.request:Calling-Station-Id}"
 		method = 'post'

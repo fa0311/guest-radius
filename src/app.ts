@@ -5,7 +5,7 @@ import { AccountSchema } from "./account.js";
 import type { createAccounts } from "./accounts.js";
 import { CallingStationSchema } from "./device.js";
 
-const IssueSchema = AccountSchema.pick({ note: true, timeLimit: true, deviceLimit: true });
+const IssueSchema = AccountSchema.pick({ note: true, deviceLimit: true });
 
 const RadiusParamSchema = z.object({ username: z.string(), device: CallingStationSchema });
 
@@ -35,10 +35,7 @@ export const createApp = (accounts: ReturnType<typeof createAccounts>) => {
       case "full":
         return c.text("The account has no room for another device", 403);
       case "admitted":
-        return c.json({
-          "control:Cleartext-Password": admission.password,
-          "reply:Session-Timeout": Math.floor(admission.timeLeft.total("seconds")),
-        });
+        return c.json({ "control:Cleartext-Password": admission.password });
     }
   });
 
