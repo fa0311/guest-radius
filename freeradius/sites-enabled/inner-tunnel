@@ -24,5 +24,8 @@ server inner-tunnel {
 
 	post-auth {
 		rest
+		update outer.session-state {
+			&User-Name := &User-Name
+		}
 	}
 }

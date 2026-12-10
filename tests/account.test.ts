@@ -1,35 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { type Account, hasRoomFor, joinedBy } from "../src/account.js";
+import { type Account, joinedBy, passwordFor } from "../src/account.js";
 import { DeviceSchema } from "../src/device.js";
 
 const phone = DeviceSchema.parse("aaaaaaaaaaaa");
 const laptop = DeviceSchema.parse("bbbbbbbbbbbb");
+const issuedAt = Temporal.Instant.from("2026-12-10T00:00:00Z");
+const joinedAt = Temporal.Instant.from("2026-12-10T00:05:00Z");
 
-const unused: Account = {
-  username: "guest",
-  password: "secret",
-  note: "",
-  deviceLimit: 1,
-  createdAt: Temporal.Instant.from("2026-12-10T00:00:00Z"),
-  devices: [],
-};
+const waiting: Account = { note: "", pending: { password: "first", createdAt: issuedAt }, devices: [] };
+const joined = joinedBy(waiting, phone, joinedAt);
 
-describe("hasRoomFor", () => {
-  it("lets devices in up to the limit, and those that joined before", () => {
-    const used = joinedBy(unused, phone);
-    expect(hasRoomFor(unused, phone)).toBe(true);
-    expect(hasRoomFor(used, phone)).toBe(true);
-    expect(hasRoomFor(used, laptop)).toBe(false);
-    expect(hasRoomFor({ ...used, deviceLimit: 2 }, laptop)).toBe(true);
+describe("joinedBy", () => {
+  it("hands the pending password to the device that joins with it", () => {
+    expect(joined).toEqual({
+      note: "",
+      devices: [{ device: phone, password: "first", createdAt: issuedAt, joinedAt }],
+    });
+  });
+
+  it("leaves the account as it is when the device joins again", () => {
+    const again = { ...joined, pending: { password: "second", createdAt: joinedAt } };
+    expect(joinedBy(again, phone, joinedAt.add({ hours: 1 }))).toEqual(again);
+  });
+
+  it("keeps the devices that joined before", () => {
+    const next = joinedBy({ ...joined, pending: { password: "second", createdAt: joinedAt } }, laptop, joinedAt);
+    expect(next.devices.map(({ device, password }) => [device, password])).toEqual([
+      [phone, "first"],
+      [laptop, "second"],
+    ]);
+    expect(next.pending).toBeUndefined();
   });
 });
 
-describe("joinedBy", () => {
-  it("adds the devices in the order they joined", () => {
-    expect(joinedBy(joinedBy({ ...unused, deviceLimit: 2 }, phone), laptop).devices).toEqual([phone, laptop]);
+describe("passwordFor", () => {
+  it("is the pending password for a device that has not joined", () => {
+    expect(passwordFor(waiting, phone)).toBe("first");
   });
 
-  it("counts a device that joins again once", () => {
-    expect(joinedBy(joinedBy(unused, phone), phone).devices).toEqual([phone]);
+  it("stays the password the device joined with, whatever is pending", () => {
+    expect(passwordFor({ ...joined, pending: { password: "second", createdAt: joinedAt } }, phone)).toBe("first");
+  });
+
+  it("is missing for a new device once the pending password is taken", () => {
+    expect(passwordFor(joined, laptop)).toBeUndefined();
   });
 });

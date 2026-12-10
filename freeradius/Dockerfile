@@ -12,6 +12,6 @@ COPY entrypoint.sh /entrypoint.sh
 
 ENV GUEST_RADIUS_URL=http://guest-radius:8080
 
-EXPOSE 1812/udp
+EXPOSE 1812/udp 1813/udp
 
 ENTRYPOINT ["/entrypoint.sh"]

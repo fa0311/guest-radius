@@ -1,54 +1,62 @@
-import { type Account, hasRoomFor, joinedBy } from "./account.js";
+import { type Account, joinedBy, passwordFor } from "./account.js";
 import type { createAccountFile } from "./account-file.js";
-import { createCredentials } from "./credentials.js";
 import type { Device } from "./device.js";
+import { createPassword } from "./password.js";
 
 // The accounts, which last until they are revoked.
 export const createAccounts = (file: ReturnType<typeof createAccountFile>) => {
-  let accounts = file.read();
+  const accounts = file.read();
 
-  const keep = (next: Account[]) => {
-    accounts = next;
-    file.write(next);
+  const keep = (username: string, account: Account) => {
+    accounts.set(username, account);
+    file.write(accounts);
   };
 
   return {
-    issue: (request: Pick<Account, "note" | "deviceLimit">) => {
-      const account = { ...createCredentials(), ...request, createdAt: Temporal.Now.instant(), devices: [] };
-      keep([...accounts, account]);
-      return account;
+    // Gives the username a password for its next device, unless one is still waiting for a device.
+    // Answers the account and whether the password is new.
+    issue: (username: string, note: string) => {
+      const existing = accounts.get(username);
+      if (existing?.pending !== undefined) {
+        return { account: existing, issued: false };
+      }
+      const account = {
+        note,
+        pending: { password: createPassword(), createdAt: Temporal.Now.instant() },
+        devices: existing?.devices ?? [],
+      };
+      keep(username, account);
+      return { account, issued: true };
     },
 
-    list: () => accounts,
+    list: (): ReadonlyMap<string, Account> => accounts,
 
     // Answers whether there was such an account.
     revoke: (username: string) => {
-      const left = accounts.filter((account) => account.username !== username);
-      if (left.length === accounts.length) {
-        return false;
+      const revoked = accounts.delete(username);
+      if (revoked) {
+        file.write(accounts);
       }
-      keep(left);
-      return true;
+      return revoked;
     },
 
     // What the device needs to join with this username, before its password has been checked.
     admission: (username: string, device: Device) => {
-      const account = accounts.find((candidate) => candidate.username === username);
+      const account = accounts.get(username);
       if (account === undefined) {
         return { kind: "unknown" as const };
       }
-      if (!hasRoomFor(account, device)) {
-        return { kind: "full" as const };
-      }
-      return { kind: "admitted" as const, password: account.password };
+      const password = passwordFor(account, device);
+      return password === undefined ? { kind: "unissued" as const } : { kind: "admitted" as const, password };
     },
 
-    // Records that the device joined with the right password. Answers whether there was such an account.
+    // Records that the device got in with the right password. Answers whether there was such an account.
     join: (username: string, device: Device) => {
-      if (!accounts.some((account) => account.username === username)) {
+      const account = accounts.get(username);
+      if (account === undefined) {
         return false;
       }
-      keep(accounts.map((account) => (account.username === username ? joinedBy(account, device) : account)));
+      keep(username, joinedBy(account, device, Temporal.Now.instant()));
       return true;
     },
   };

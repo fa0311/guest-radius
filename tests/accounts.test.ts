@@ -5,69 +5,97 @@ import { DeviceSchema } from "../src/device.js";
 
 const phone = DeviceSchema.parse("aaaaaaaaaaaa");
 const laptop = DeviceSchema.parse("bbbbbbbbbbbb");
-const request = { note: "friend", deviceLimit: 1 };
 
 // A file that lives in the test, to see what a restart would find.
 const createMemoryFile = () => {
-  let written: Account[] = [];
+  let written = new Map<string, Account>();
   return {
-    read: () => written,
-    write: (accounts: Account[]) => {
-      written = accounts;
+    read: () => new Map(written),
+    write: (accounts: Map<string, Account>) => {
+      written = new Map(accounts);
     },
   };
 };
 
-it("issues accounts with credentials of their own", () => {
-  const accounts = createAccounts(createMemoryFile());
-  const first = accounts.issue(request);
-  const second = accounts.issue(request);
+const passwordOf = (accounts: ReturnType<typeof createAccounts>, username: string) => {
+  const password = accounts.issue(username, "").account.pending?.password;
+  if (password === undefined) {
+    throw new Error(`${username} has no pending password`);
+  }
+  return password;
+};
 
-  expect(first.username).not.toBe(second.username);
-  expect(first.password).not.toBe(second.password);
-  expect(accounts.list()).toEqual([first, second]);
+it("gives each username a pending password of its own", () => {
+  const accounts = createAccounts(createMemoryFile());
+  const alice = accounts.issue("alice", "1001");
+  const bob = accounts.issue("bob", "1002");
+
+  expect(alice).toMatchObject({ issued: true, account: { note: "1001", devices: [] } });
+  expect(alice.account.pending?.password).not.toBe(bob.account.pending?.password);
+  expect([...accounts.list().keys()]).toEqual(["alice", "bob"]);
 });
 
-it("admits a device with the password of the account it names", () => {
+it("shows the pending password again instead of making another", () => {
   const accounts = createAccounts(createMemoryFile());
-  const { username, password } = accounts.issue(request);
+  const first = accounts.issue("alice", "1001");
 
-  expect(accounts.admission(username, phone)).toEqual({ kind: "admitted", password });
-  expect(accounts.admission("nobody", phone)).toEqual({ kind: "unknown" });
+  expect(accounts.issue("alice", "1001")).toEqual({ account: first.account, issued: false });
 });
 
-it("keeps an account for the devices that joined it, up to its limit", () => {
+it("admits a new device with the pending password, once", () => {
   const accounts = createAccounts(createMemoryFile());
-  const { username } = accounts.issue(request);
+  const password = passwordOf(accounts, "alice");
 
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
   // Being admitted is not joining: the password may still turn out wrong.
-  accounts.admission(username, laptop);
-  expect(accounts.join(username, phone)).toBe(true);
+  expect(accounts.admission("alice", laptop)).toEqual({ kind: "admitted", password });
 
-  expect(accounts.admission(username, phone).kind).toBe("admitted");
-  expect(accounts.admission(username, laptop)).toEqual({ kind: "full" });
-  expect(accounts.join("nobody", phone)).toBe(false);
+  expect(accounts.join("alice", phone)).toBe(true);
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
+  expect(accounts.admission("alice", laptop)).toEqual({ kind: "unissued" });
 });
 
-it("revokes one account and says whether it was there", () => {
+it("gives the next device a password of its own and keeps the first device on its password", () => {
   const accounts = createAccounts(createMemoryFile());
-  const revoked = accounts.issue(request);
-  const kept = accounts.issue(request);
+  const first = passwordOf(accounts, "alice");
+  accounts.join("alice", phone);
+  const second = passwordOf(accounts, "alice");
 
-  expect(accounts.revoke(revoked.username)).toBe(true);
-  expect(accounts.revoke(revoked.username)).toBe(false);
-  expect(accounts.list()).toEqual([kept]);
-  expect(accounts.admission(revoked.username, phone)).toEqual({ kind: "unknown" });
+  expect(second).not.toBe(first);
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password: first });
+  expect(accounts.admission("alice", laptop)).toEqual({ kind: "admitted", password: second });
+});
+
+it("knows nothing of a username without an account", () => {
+  const accounts = createAccounts(createMemoryFile());
+
+  expect(accounts.admission("nobody", phone)).toEqual({ kind: "unknown" });
+  expect(accounts.join("nobody", phone)).toBe(false);
+  expect(accounts.admission("constructor", phone)).toEqual({ kind: "unknown" });
+});
+
+it("revokes one account with its devices and says whether it was there", () => {
+  const accounts = createAccounts(createMemoryFile());
+  passwordOf(accounts, "alice");
+  accounts.join("alice", phone);
+  passwordOf(accounts, "bob");
+
+  expect(accounts.revoke("alice")).toBe(true);
+  expect(accounts.revoke("alice")).toBe(false);
+  expect([...accounts.list().keys()]).toEqual(["bob"]);
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "unknown" });
 });
 
 it("picks up after a restart from what it wrote to the file", () => {
   const file = createMemoryFile();
   const before = createAccounts(file);
-  const { username } = before.issue(request);
-  before.join(username, phone);
-  before.revoke(before.issue(request).username);
+  const password = passwordOf(before, "alice");
+  before.join("alice", phone);
+  passwordOf(before, "bob");
+  before.revoke("bob");
 
   const after = createAccounts(file);
   expect(after.list()).toEqual(before.list());
-  expect(after.admission(username, laptop)).toEqual({ kind: "full" });
+  expect(after.admission("alice", phone)).toEqual({ kind: "admitted", password });
+  expect(after.admission("alice", laptop)).toEqual({ kind: "unissued" });
 });

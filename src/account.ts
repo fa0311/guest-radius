@@ -2,24 +2,32 @@ import { z } from "zod";
 import { type Device, DeviceSchema } from "./device.js";
 import { InstantSchema } from "./instant-schema.js";
 
+// One account per username. Each device that joins has a password of its own.
 export const AccountSchema = z.strictObject({
-  username: z.string().min(1),
-  password: z.string().min(1),
-  // Whatever the issuer wants to remember the account by, such as who asked for it.
+  // Whatever the issuer wants to remember the account by, such as who it belongs to.
   note: z.string(),
-  deviceLimit: z.int().positive(),
-  createdAt: InstantSchema,
-  devices: z.array(DeviceSchema),
+  // The password for the next device, until a device joins with it.
+  pending: z.strictObject({ password: z.string().min(1), createdAt: InstantSchema }).optional(),
+  devices: z.array(
+    z.strictObject({
+      device: DeviceSchema,
+      password: z.string().min(1),
+      createdAt: InstantSchema,
+      joinedAt: InstantSchema,
+    }),
+  ),
 });
 
 export type Account = z.infer<typeof AccountSchema>;
 
-// Whether the device may join: it has joined before, or the account has room for one more.
-export const hasRoomFor = (account: Account, device: Device) =>
-  account.devices.includes(device) || account.devices.length < account.deviceLimit;
+export const AccountsSchema = z.record(z.string().min(1), AccountSchema);
 
-// The account after the device has joined.
-export const joinedBy = (account: Account, device: Device) => ({
-  ...account,
-  devices: account.devices.includes(device) ? account.devices : [...account.devices, device],
-});
+// The password the device has to know: its own once it has joined, the pending one before that.
+export const passwordFor = (account: Account, device: Device) =>
+  account.devices.find((joined) => joined.device === device)?.password ?? account.pending?.password;
+
+// The account after the device got in with the right password: a new device takes the pending password with it.
+export const joinedBy = ({ pending, ...account }: Account, device: Device, now: Temporal.Instant) =>
+  pending === undefined || account.devices.some((joined) => joined.device === device)
+    ? { ...account, pending }
+    : { ...account, devices: [...account.devices, { device, ...pending, joinedAt: now }] };

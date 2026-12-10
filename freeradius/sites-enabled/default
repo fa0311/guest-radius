@@ -1,9 +1,16 @@
-# What the access points talk to. It only carries the TLS tunnel: a request that is not EAP is rejected.
+# What the access points talk to. A join only carries the TLS tunnel here: a request that is not EAP is
+# rejected. The reports on connections that follow a join are passed on to guest-radius.
 server default {
 	listen {
 		type = auth
 		ipaddr = *
 		port = 1812
+	}
+
+	listen {
+		type = acct
+		ipaddr = *
+		port = 1813
 	}
 
 	authorize {
@@ -14,5 +21,23 @@ server default {
 
 	authenticate {
 		eap
+	}
+
+	# Hands the access point the username from inside the tunnel, which it then puts on its reports.
+	# Without it they carry what the device said outside the tunnel, which may be "anonymous".
+	post-auth {
+		update reply {
+			&User-Name := &session-state:User-Name
+		}
+	}
+
+	# An access point also reports that it started or stopped itself, which is about nobody's connection.
+	accounting {
+		if (&User-Name) {
+			rest
+		}
+		else {
+			ok
+		}
 	}
 }

@@ -14,6 +14,13 @@ rest {
 		method = 'post'
 	}
 
+	# Passes on what an access point reports about a connection, every attribute of it.
+	accounting {
+		uri = "${..connect_uri}/radius/accounting"
+		method = 'post'
+		body = 'json'
+	}
+
 	# No connection is opened at start, so the server comes up before guest-radius does.
 	pool {
 		start = 0
