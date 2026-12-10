@@ -1,0 +1,24 @@
+# Asks guest-radius about the username and the device (its MAC address) that wants to join.
+rest {
+	connect_uri = "$ENV{GUEST_RADIUS_URL}"
+
+	# Answers the password to check and how long the device may stay, or 404/403 to turn it away.
+	authorize {
+		uri = "${..connect_uri}/radius/%{User-Name}/%{outer.request:Calling-Station-Id}"
+		method = 'get'
+	}
+
+	# Tells that the password was right, which is what starts the account's time limit.
+	post-auth {
+		uri = "${..connect_uri}/radius/%{User-Name}/%{outer.request:Calling-Station-Id}"
+		method = 'post'
+	}
+
+	# No connection is opened at start, so the server comes up before guest-radius does.
+	pool {
+		start = 0
+		min = 0
+		max = ${thread[pool].max_servers}
+		idle_timeout = 60
+	}
+}

@@ -1,0 +1,29 @@
+# Guests join with PEAP (MSCHAPv2 inside), which phones pick by themselves, or with TTLS (PAP inside).
+# Either way the username and password travel inside a TLS tunnel, and are checked by the inner-tunnel site.
+eap {
+	default_eap_type = peap
+
+	tls-config tls-common {
+		private_key_file = /certs/privatekey.key
+		certificate_file = /certs/certificate.crt
+		tls_min_version = "1.2"
+		tls_max_version = "1.2"
+	}
+
+	# use_tunneled_reply hands the Session-Timeout of the inner-tunnel site to the access point.
+	peap {
+		tls = tls-common
+		default_eap_type = mschapv2
+		use_tunneled_reply = yes
+		virtual_server = "inner-tunnel"
+	}
+
+	ttls {
+		tls = tls-common
+		use_tunneled_reply = yes
+		virtual_server = "inner-tunnel"
+	}
+
+	mschapv2 {
+	}
+}

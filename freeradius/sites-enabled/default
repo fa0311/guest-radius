@@ -1,0 +1,18 @@
+# What the access points talk to. It only carries the TLS tunnel: a request that is not EAP is rejected.
+server default {
+	listen {
+		type = auth
+		ipaddr = *
+		port = 1812
+	}
+
+	authorize {
+		eap {
+			ok = return
+		}
+	}
+
+	authenticate {
+		eap
+	}
+}

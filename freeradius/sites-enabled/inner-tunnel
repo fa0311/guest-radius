@@ -1,0 +1,28 @@
+# What runs inside the TLS tunnel, where the real username and password are.
+server inner-tunnel {
+	authorize {
+		rest
+		if (notfound) {
+			reject
+		}
+		eap {
+			ok = return
+		}
+		mschap
+		pap
+	}
+
+	authenticate {
+		Auth-Type PAP {
+			pap
+		}
+		Auth-Type MS-CHAP {
+			mschap
+		}
+		eap
+	}
+
+	post-auth {
+		rest
+	}
+}
