@@ -17,11 +17,16 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Signs the profile an iPhone joins the Wi-Fi with.
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 
 VOLUME /app/data
-EXPOSE 8080
+EXPOSE 8080 8081
 
 CMD ["node", "dist/index.js"]

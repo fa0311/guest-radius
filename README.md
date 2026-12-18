@@ -26,6 +26,7 @@ There is no authentication: keep the API on a network that only FreeRADIUS and y
 | `PUT /accounts/:username`    | The account. `201` with a new pending password, `200` when one was still waiting |
 | `GET /accounts`              | Every account by username                                                       |
 | `DELETE /accounts/:username` | `204`, or `404` when there is no such account                                   |
+| `POST /accounts/:username/invitation` | What a phone joins by with the pending password. See [Invitations](#invitations) |
 | `GET /healthz`               | `ok`                                                                            |
 
 `PUT /accounts/:username` takes a note, which is yours to use: `{ "note": "123456789012345678" }`.
@@ -56,6 +57,29 @@ FreeRADIUS uses three more routes, through `rlm_rest`:
 | `GET /radius/:username/:device`  | The password to check, `404` for no such account, `403` when no password waits for a new device |
 | `POST /radius/:username/:device` | `204`. Sent once the password was right                                                        |
 | `POST /radius/accounting`        | `204`. What an access point reports about a connection                                         |
+
+## Invitations
+
+A guest can type the username and the password, or let the phone read them. `POST /accounts/:username/invitation` answers both ways to do that for the pending password, `404` when there is no such account and `409` when no password waits for a device:
+
+```json
+{
+  "wifi": "WIFI:T:WPA2-EAP;S:guest;E:PEAP;PH2:MSCHAPV2;I:alice;P:k7m2xq9dw3pt;;",
+  "profile": {
+    "url": "https://profiles.example.com/profiles/Zm9vYmFyYmF6cXV4.mobileconfig",
+    "expiresAt": "2026-12-11T09:30:00Z"
+  }
+}
+```
+
+- `wifi` is for a QR code. A phone that reads QR codes of a Wi-Fi with a username joins from it. Few do, and the format has no place for the domain of the certificate.
+- An iPhone reads no such QR code. `profile.url` is a configuration profile, which sets up the Wi-Fi and trusts the certificate once the guest installs it. Show the link, or a QR code of it: the iPhone has to open it in Safari.
+
+The profiles are the one thing a phone fetches before it is on the Wi-Fi, so they are served on a port of their own, `PROFILE_PORT`, which has nothing of the accounts API. Put that port, and only that port, behind a reverse proxy with HTTPS, and set `PROFILE_URL` to where the internet reaches it. A link works for 30 minutes and until the API restarts, and each invitation makes a new one.
+
+Invitations are made once `WIFI_SSID`, `WIFI_DOMAIN` and `PROFILE_URL` are set. Without them the route answers `404`.
+
+An iPhone says a profile is not signed unless `PROFILE_CERTIFICATE` and `PROFILE_KEY` are set: the files of a certificate an iPhone trusts and of its private key, with the certificates above it in the same file. The certificate FreeRADIUS is given does.
 
 ## History
 
@@ -105,6 +129,12 @@ services:
 | `PORT`             | API        | Port to listen on. Default `8080`                                    |
 | `ACCOUNTS_PATH`    | API        | The JSON file the accounts are kept in. Default `data/accounts.json` |
 | `HISTORY_PATH`     | API        | The file the history is added to. Default `data/history.jsonl`       |
+| `WIFI_SSID`        | API        | The name of the Wi-Fi, for invitations                               |
+| `WIFI_DOMAIN`      | API        | The domain of the certificate of FreeRADIUS, for invitations         |
+| `PROFILE_URL`      | API        | Where the internet reaches `PROFILE_PORT`                            |
+| `PROFILE_PORT`     | API        | Port the profiles are served on. Default `8081`                      |
+| `PROFILE_CERTIFICATE` | API     | The certificate that signs the profiles, with its chain              |
+| `PROFILE_KEY`      | API        | The private key of that certificate                                  |
 | `RADIUS_SECRET`    | FreeRADIUS | The shared secret of the access points                               |
 | `GUEST_RADIUS_URL` | FreeRADIUS | Base URL of the API. Default `http://guest-radius:8080`              |
 
@@ -122,7 +152,7 @@ Add a RADIUS server with the address of the host and `RADIUS_SECRET`, port `1812
 
 Join the Wi-Fi with the username and the password. PEAP with MSCHAPv2 and TTLS with PAP both work.
 
-- **iPhone**: enter the username and the password, then trust the certificate that is shown.
+- **iPhone**: enter the username and the password, then trust the certificate that is shown. Or install the profile of an [invitation](#invitations).
 - **Android**: choose **Use system certificates** for the CA certificate, and enter the domain of the certificate as **Domain**.
 
 ## Development

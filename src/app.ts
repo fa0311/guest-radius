@@ -6,6 +6,7 @@ import { AccountingSchema } from "./accounting.js";
 import type { createAccounts } from "./accounts.js";
 import { CallingStationSchema } from "./device.js";
 import type { createHistoryFile } from "./history-file.js";
+import { type createInvitations, InvitationSchema } from "./invitation.js";
 import { UsernameSchema } from "./username.js";
 
 const AccountParamSchema = z.object({ username: UsernameSchema });
@@ -14,10 +15,12 @@ const RadiusParamSchema = z.object({ username: UsernameSchema, device: CallingSt
 
 export type AppOptions = {
   accounts: ReturnType<typeof createAccounts>;
-  history: ReturnType<typeof createHistoryFile>;
+  history: Pick<ReturnType<typeof createHistoryFile>, "append">;
+  // Left out when the API is not told about the Wi-Fi, and then it makes no invitations.
+  invite?: ReturnType<typeof createInvitations>;
 };
 
-export const createApp = ({ accounts, history }: AppOptions) => {
+export const createApp = ({ accounts, history, invite }: AppOptions) => {
   const app = new Hono();
 
   app.get("/healthz", (c) => c.text("ok"));
@@ -43,6 +46,22 @@ export const createApp = ({ accounts, history }: AppOptions) => {
     history.append({ event: "revoked", username });
     return c.body(null, 204);
   });
+
+  // What a phone joins by with the pending password, without the guest typing it. Each asking makes a new link
+  // to the profile. 409 when no password waits for a device.
+  if (invite !== undefined) {
+    app.post("/accounts/:username/invitation", zValidator("param", AccountParamSchema), async (c) => {
+      const { username } = c.req.valid("param");
+      const account = accounts.list().get(username);
+      if (account === undefined) {
+        return c.text("No such account", 404);
+      }
+      if (account.pending === undefined) {
+        return c.text("The account has no password for a new device", 409);
+      }
+      return c.json(z.encode(InvitationSchema, await invite(username, account.pending.password)), 201);
+    });
+  }
 
   // Asked by FreeRADIUS (rlm_rest) before it checks the password. It reads the answer as attributes,
   // and rejects the device on 404 and 403.
