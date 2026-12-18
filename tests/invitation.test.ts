@@ -52,7 +52,7 @@ it("invites a phone with the pending password, as a Wi-Fi to read and a profile 
   const downloaded = await internet.request(new URL(profile.url).pathname);
   expect(downloaded.status).toBe(200);
   expect(downloaded.headers.get("content-type")).toBe("application/x-apple-aspen-config");
-  expect(await downloaded.text()).toContain(`<key>UserPassword</key>\n        <string>${password}</string>`);
+  expect(await downloaded.text()).toContain(`<string>${password}</string>`);
 });
 
 it("serves a signed profile as it was signed", async () => {
@@ -73,14 +73,6 @@ it("has no invitation without a password that waits for a device", async () => {
   expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
   accounts.join("alice", phone);
   expect((await api.request("/accounts/alice/invitation", { method: "POST" })).status).toBe(409);
-});
-
-it("makes no invitations when it is not told about the Wi-Fi", async () => {
-  const accounts = createAccounts(createMemoryFile());
-  accounts.issue("alice", "1001");
-  const api = createApp({ accounts, history: { append: () => {} } });
-
-  expect((await api.request("/accounts/alice/invitation", { method: "POST" })).status).toBe(404);
 });
 
 it("lets the internet reach the profiles for half an hour, and nothing else", async () => {

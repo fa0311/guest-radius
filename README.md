@@ -77,8 +77,6 @@ A guest can type the username and the password, or let the phone read them. `POS
 
 The profiles are the one thing a phone fetches before it is on the Wi-Fi, so they are served on a port of their own, `PROFILE_PORT`, which has nothing of the accounts API. Put that port, and only that port, behind a reverse proxy with HTTPS, and set `PROFILE_URL` to where the internet reaches it. A link works for 30 minutes and until the API restarts, and each invitation makes a new one.
 
-Invitations are made once `WIFI_SSID`, `WIFI_DOMAIN` and `PROFILE_URL` are set. Without them the route answers `404`.
-
 An iPhone says a profile is not signed unless `PROFILE_CERTIFICATE` and `PROFILE_KEY` are set: the files of a certificate an iPhone trusts and of its private key, with the certificates above it in the same file. The certificate FreeRADIUS is given does.
 
 ## History
@@ -109,6 +107,10 @@ services:
   guest-radius:
     image: ghcr.io/fa0311/guest-radius:latest
     restart: unless-stopped
+    environment:
+      WIFI_SSID: the-name-of-the-wifi
+      WIFI_DOMAIN: wifi.example.com
+      PROFILE_URL: https://profiles.example.com
     volumes:
       - ./data:/app/data
 
@@ -129,12 +131,12 @@ services:
 | `PORT`             | API        | Port to listen on. Default `8080`                                    |
 | `ACCOUNTS_PATH`    | API        | The JSON file the accounts are kept in. Default `data/accounts.json` |
 | `HISTORY_PATH`     | API        | The file the history is added to. Default `data/history.jsonl`       |
-| `WIFI_SSID`        | API        | The name of the Wi-Fi, for invitations                               |
-| `WIFI_DOMAIN`      | API        | The domain of the certificate of FreeRADIUS, for invitations         |
-| `PROFILE_URL`      | API        | Where the internet reaches `PROFILE_PORT`                            |
+| `WIFI_SSID`        | API        | The name of the Wi-Fi. Required                                      |
+| `WIFI_DOMAIN`      | API        | The domain of the certificate of FreeRADIUS. Required                |
+| `PROFILE_URL`      | API        | Where the internet reaches `PROFILE_PORT`. Required                  |
 | `PROFILE_PORT`     | API        | Port the profiles are served on. Default `8081`                      |
-| `PROFILE_CERTIFICATE` | API     | The certificate that signs the profiles, with its chain              |
-| `PROFILE_KEY`      | API        | The private key of that certificate                                  |
+| `PROFILE_CERTIFICATE` | API     | Optional. The certificate that signs the profiles, with its chain    |
+| `PROFILE_KEY`      | API        | The private key of that certificate, set together with it            |
 | `RADIUS_SECRET`    | FreeRADIUS | The shared secret of the access points                               |
 | `GUEST_RADIUS_URL` | FreeRADIUS | Base URL of the API. Default `http://guest-radius:8080`              |
 
