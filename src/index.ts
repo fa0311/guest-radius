@@ -4,6 +4,7 @@ import { createAccounts } from "./accounts.js";
 import { createApp } from "./app.js";
 import { parseEnv } from "./env.js";
 import { createHistoryFile } from "./history-file.js";
+import { toLogLine } from "./history-log.js";
 import { createInvitations } from "./invitation.js";
 import { createProfileApp } from "./profile-app.js";
 import { createProfileLinks } from "./profile-links.js";
@@ -11,9 +12,18 @@ import { createProfileSigner } from "./profile-signature.js";
 
 const env = parseEnv(process.env);
 const links = createProfileLinks();
+const historyFile = createHistoryFile(env.HISTORY_PATH);
 const app = createApp({
   accounts: createAccounts(createAccountFile(env.ACCOUNTS_PATH)),
-  history: createHistoryFile(env.HISTORY_PATH),
+  history: {
+    append: (event) => {
+      historyFile.append(event);
+      const line = toLogLine(event);
+      if (line !== undefined) {
+        console.log(line);
+      }
+    },
+  },
   invite: createInvitations({
     ssid: env.WIFI_SSID,
     domain: env.WIFI_DOMAIN,

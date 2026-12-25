@@ -7,8 +7,8 @@ export type HistoryEvent =
   // The username was given a password for its next device.
   | { event: "issued"; username: string; note: string }
   | { event: "revoked"; username: string }
-  // A device got in with the right password.
-  | { event: "joined"; username: string; device: Device }
+  // A device got in with the right password. `first` when the device is new to the account.
+  | { event: "joined"; username: string; device: Device; first: boolean }
   // An access point reported on the connection of a device.
   | ({ event: "session" } & Accounting);
 

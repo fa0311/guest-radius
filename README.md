@@ -85,7 +85,7 @@ An iPhone says a profile is not signed unless `PROFILE_CERTIFICATE` and `PROFILE
 
 ```json
 {"at":"2026-12-10T17:08:26Z","event":"issued","username":"alice","note":"123456789012345678"}
-{"at":"2026-12-10T17:09:59Z","event":"joined","username":"alice","device":"b608f21926f7"}
+{"at":"2026-12-10T17:09:59Z","event":"joined","username":"alice","device":"b608f21926f7","first":true}
 {"at":"2026-12-10T17:10:02Z","event":"session","status":"Start","session":"4D2F1A0B","username":"alice","device":"b608f21926f7","address":"192.168.3.20"}
 {"at":"2026-12-10T19:30:11Z","event":"session","status":"Stop","session":"4D2F1A0B","username":"alice","device":"b608f21926f7","address":"192.168.3.20","seconds":8409,"sentBytes":1200000,"receivedBytes":58000000}
 {"at":"2026-12-11T09:00:00Z","event":"revoked","username":"alice"}
@@ -94,11 +94,18 @@ An iPhone says a profile is not signed unless `PROFILE_CERTIFICATE` and `PROFILE
 | Event     | Written when                                                                  |
 | --------- | ----------------------------------------------------------------------------- |
 | `issued`  | An account gets a new pending password                                        |
-| `joined`  | A device gets in with the right password, every time                          |
+| `joined`  | A device gets in with the right password, every time. `first` when the device is new to the account |
 | `session` | An access point reports that a connection started, goes on (`Interim-Update`) or stopped |
 | `revoked` | An account is revoked                                                         |
 
 `session` lines need RADIUS accounting to be turned on at the access points. `address` is there once the access point knows it.
+
+The log of the container has a line when an account is issued or revoked and when a new device joins, so `docker logs` shows who came without the rest of the history:
+
+```text
+issued: alice got a password for a new device (note: 123456789012345678)
+joined: alice with a new device, b608f21926f7
+```
 
 ## Run
 

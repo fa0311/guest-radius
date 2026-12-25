@@ -50,7 +50,8 @@ it("admits a new device with the pending password, once", () => {
   // Being admitted is not joining: the password may still turn out wrong.
   expect(accounts.admission("alice", laptop)).toEqual({ kind: "admitted", password });
 
-  expect(accounts.join("alice", phone)).toBe(true);
+  expect(accounts.join("alice", phone)).toEqual({ kind: "joined", first: true });
+  expect(accounts.join("alice", phone)).toEqual({ kind: "joined", first: false });
   expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
   expect(accounts.admission("alice", laptop)).toEqual({ kind: "unissued" });
 });
@@ -70,7 +71,7 @@ it("knows nothing of a username without an account", () => {
   const accounts = createAccounts(createMemoryFile());
 
   expect(accounts.admission("nobody", phone)).toEqual({ kind: "unknown" });
-  expect(accounts.join("nobody", phone)).toBe(false);
+  expect(accounts.join("nobody", phone)).toEqual({ kind: "unknown" });
   expect(accounts.admission("constructor", phone)).toEqual({ kind: "unknown" });
 });
 

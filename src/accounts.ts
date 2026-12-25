@@ -50,14 +50,16 @@ export const createAccounts = (file: ReturnType<typeof createAccountFile>) => {
       return password === undefined ? { kind: "unissued" as const } : { kind: "admitted" as const, password };
     },
 
-    // Records that the device got in with the right password. Answers whether there was such an account.
+    // Records that the device got in with the right password. Answers whether there was such an account,
+    // and whether the device is new to it.
     join: (username: string, device: Device) => {
       const account = accounts.get(username);
       if (account === undefined) {
-        return false;
+        return { kind: "unknown" as const };
       }
-      keep(username, joinedBy(account, device, Temporal.Now.instant()));
-      return true;
+      const joined = joinedBy(account, device, Temporal.Now.instant());
+      keep(username, joined);
+      return { kind: "joined" as const, first: joined.devices.length > account.devices.length };
     },
   };
 };

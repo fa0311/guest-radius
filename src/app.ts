@@ -78,10 +78,11 @@ export const createApp = ({ accounts, history, invite }: AppOptions) => {
   // Told by FreeRADIUS once the password was right.
   app.post("/radius/:username/:device", zValidator("param", RadiusParamSchema), (c) => {
     const { username, device } = c.req.valid("param");
-    if (!accounts.join(username, device)) {
+    const join = accounts.join(username, device);
+    if (join.kind === "unknown") {
       return c.text("No such account", 404);
     }
-    history.append({ event: "joined", username, device });
+    history.append({ event: "joined", username, device, first: join.first });
     return c.body(null, 204);
   });
 
