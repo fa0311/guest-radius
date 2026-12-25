@@ -1,6 +1,6 @@
 # guest-radius
 
-Wi-Fi accounts for guests of a WPA3-Enterprise network, with a record of who was connected when.
+Wi-Fi accounts for guests of a WPA3-Enterprise network, with a log of who was connected when.
 
 It is two containers. `guest-radius` is an HTTP API that issues accounts and keeps them. `guest-radius/freeradius` is FreeRADIUS, set up to ask that API about every device that wants to join. The access points talk to FreeRADIUS, and whatever hands accounts to guests (a chat bot, a web page) talks to the API.
 
@@ -27,6 +27,7 @@ There is no authentication: keep the API on a network that only FreeRADIUS and y
 | `GET /accounts`              | Every account by username                                                       |
 | `DELETE /accounts/:username` | `204`, or `404` when there is no such account                                   |
 | `POST /accounts/:username/invitation` | What a phone joins by with the pending password. See [Invitations](#invitations) |
+| `GET /events`                | The [history](#history) as it is written, as server-sent events                 |
 | `GET /healthz`               | `ok`                                                                            |
 
 `PUT /accounts/:username` takes a note, which is yours to use: `{ "note": "123456789012345678" }`.
@@ -81,7 +82,7 @@ An iPhone says a profile is not signed unless `PROFILE_CERTIFICATE` and `PROFILE
 
 ## History
 
-`HISTORY_PATH` gets a line for everything that happens, and nothing is ever taken out of it. It still tells whose an account was after the account is revoked, and which device had which address at what time. Passwords are not in it.
+The log of the container gets a line for everything that happens, so whatever collects the logs of your containers keeps the record of whose an account was, and which device had which address at what time. guest-radius keeps no file of it. Passwords are not in it.
 
 ```json
 {"at":"2026-12-10T17:08:26Z","event":"issued","username":"alice","note":"123456789012345678"}
@@ -100,12 +101,7 @@ An iPhone says a profile is not signed unless `PROFILE_CERTIFICATE` and `PROFILE
 
 `session` lines need RADIUS accounting to be turned on at the access points. `address` is there once the access point knows it.
 
-The log of the container has a line when an account is issued or revoked and when a new device joins, so `docker logs` shows who came without the rest of the history:
-
-```text
-issued: alice got a password for a new device (note: 123456789012345678)
-joined: alice with a new device, b608f21926f7
-```
+`GET /events` sends each line the moment it is written, as the data of a server-sent event with `at` as its ID, so a bot can say that a new device joined without asking over and over. Send `Last-Event-ID` with the ID you last got, as `EventSource` does by itself when it reconnects, and the lines written since come first: of the last 1000, and of none from before the API restarted.
 
 ## Run
 
@@ -137,7 +133,6 @@ services:
 | ------------------ | ---------- | -------------------------------------------------------------------- |
 | `PORT`             | API        | Port to listen on. Default `8080`                                    |
 | `ACCOUNTS_PATH`    | API        | The JSON file the accounts are kept in. Default `data/accounts.json` |
-| `HISTORY_PATH`     | API        | The file the history is added to. Default `data/history.jsonl`       |
 | `WIFI_SSID`        | API        | The name of the Wi-Fi. Required                                      |
 | `WIFI_DOMAIN`      | API        | The domain of the certificate of FreeRADIUS. Required                |
 | `PROFILE_URL`      | API        | Where the internet reaches `PROFILE_PORT`. Required                  |

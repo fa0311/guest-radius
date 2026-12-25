@@ -3,8 +3,7 @@ import { createAccountFile } from "./account-file.js";
 import { createAccounts } from "./accounts.js";
 import { createApp } from "./app.js";
 import { parseEnv } from "./env.js";
-import { createHistoryFile } from "./history-file.js";
-import { toLogLine } from "./history-log.js";
+import { createHistory } from "./history.js";
 import { createInvitations } from "./invitation.js";
 import { createProfileApp } from "./profile-app.js";
 import { createProfileLinks } from "./profile-links.js";
@@ -12,18 +11,15 @@ import { createProfileSigner } from "./profile-signature.js";
 
 const env = parseEnv(process.env);
 const links = createProfileLinks();
-const historyFile = createHistoryFile(env.HISTORY_PATH);
+// The history is the log of the container: whatever collects that keeps it.
+const history = createHistory({
+  write: (line) => {
+    console.log(line);
+  },
+});
 const app = createApp({
   accounts: createAccounts(createAccountFile(env.ACCOUNTS_PATH)),
-  history: {
-    append: (event) => {
-      historyFile.append(event);
-      const line = toLogLine(event);
-      if (line !== undefined) {
-        console.log(line);
-      }
-    },
-  },
+  history,
   invite: createInvitations({
     ssid: env.WIFI_SSID,
     domain: env.WIFI_DOMAIN,
@@ -37,7 +33,7 @@ const app = createApp({
 });
 
 serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {
-  console.log(`guest-radius: http://localhost:${port} (accounts: ${env.ACCOUNTS_PATH}, history: ${env.HISTORY_PATH})`);
+  console.log(`guest-radius: http://localhost:${port} (accounts: ${env.ACCOUNTS_PATH})`);
 });
 
 serve({ fetch: createProfileApp(links).fetch, port: env.PROFILE_PORT }, ({ port }) => {

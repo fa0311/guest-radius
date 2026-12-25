@@ -1,21 +1,36 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { AccountSchema, AccountsSchema } from "./account.js";
 import { AccountingSchema } from "./accounting.js";
 import type { createAccounts } from "./accounts.js";
 import { CallingStationSchema } from "./device.js";
-import type { createHistoryFile } from "./history-file.js";
+import type { createHistory, HistoryRecord } from "./history.js";
+import { InstantSchema } from "./instant-schema.js";
 import { type createInvitations, InvitationSchema } from "./invitation.js";
 import { UsernameSchema } from "./username.js";
 
 const AccountParamSchema = z.object({ username: UsernameSchema });
 const IssueSchema = AccountSchema.pick({ note: true });
 const RadiusParamSchema = z.object({ username: UsernameSchema, device: CallingStationSchema });
+// Temporal throws at what is no moment, which is the mistake of whoever sent it.
+const isInstant = (text: string) => {
+  try {
+    Temporal.Instant.from(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const EventsHeaderSchema = z.object({ "last-event-id": z.string().refine(isInstant).pipe(InstantSchema).optional() });
+
+// A connection nothing is said on looks dead to whoever listens, and to what lies in between.
+const quietAtMost = 30_000;
 
 export type AppOptions = {
   accounts: ReturnType<typeof createAccounts>;
-  history: Pick<ReturnType<typeof createHistoryFile>, "append">;
+  history: ReturnType<typeof createHistory>;
   invite: ReturnType<typeof createInvitations>;
 };
 
@@ -58,6 +73,43 @@ export const createApp = ({ accounts, history, invite }: AppOptions) => {
       return c.text("The account has no password for a new device", 409);
     }
     return c.json(z.encode(InvitationSchema, await invite(username, account.pending.password)), 201);
+  });
+
+  // The history as it is written, as server-sent events: each line is the data of an event, and the moment
+  // in it the ID. Whoever comes back with Last-Event-ID first gets what was written since and is still kept.
+  app.get("/events", zValidator("header", EventsHeaderSchema), (c) => {
+    const since = c.req.valid("header")["last-event-id"];
+    return streamSSE(c, async (stream) => {
+      // Read and listened to in one go, so no line falls between the two.
+      const waiting: HistoryRecord[] = since === undefined ? [] : history.after(since);
+      let wake = () => {};
+      const stop = history.listen((record) => {
+        waiting.push(record);
+        wake();
+      });
+      stream.onAbort(() => {
+        stop();
+        wake();
+      });
+
+      while (!stream.aborted) {
+        const record = waiting.shift();
+        if (record !== undefined) {
+          await stream.writeSSE({ id: record.at.toString(), data: record.line });
+          continue;
+        }
+        const woken = await new Promise<boolean>((resolve) => {
+          const quiet = setTimeout(() => resolve(false), quietAtMost);
+          wake = () => {
+            clearTimeout(quiet);
+            resolve(true);
+          };
+        });
+        if (!woken) {
+          await stream.write(": still here\n\n");
+        }
+      }
+    });
   });
 
   // Asked by FreeRADIUS (rlm_rest) before it checks the password. It reads the answer as attributes,
