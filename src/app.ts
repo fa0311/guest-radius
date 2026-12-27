@@ -1,3 +1,4 @@
+import { EventEmitter, on } from "node:events";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -25,7 +26,8 @@ const isInstant = (text: string) => {
 };
 const EventsHeaderSchema = z.object({ "last-event-id": z.string().refine(isInstant).pipe(InstantSchema).optional() });
 
-// A connection nothing is said on looks dead to whoever listens, and to what lies in between.
+// A connection nothing is said on looks dead to whoever listens, and to what lies in between, so something
+// is said this often.
 const quietAtMost = 30_000;
 
 export type AppOptions = {
@@ -80,34 +82,28 @@ export const createApp = ({ accounts, history, invite }: AppOptions) => {
   app.get("/events", zValidator("header", EventsHeaderSchema), (c) => {
     const since = c.req.valid("header")["last-event-id"];
     return streamSSE(c, async (stream) => {
-      // Read and listened to in one go, so no line falls between the two.
-      const waiting: HistoryRecord[] = since === undefined ? [] : history.after(since);
-      let wake = () => {};
-      const stop = history.listen((record) => {
-        waiting.push(record);
-        wake();
-      });
+      // What is written from here on waits in `written` until it is sent. Read and listened to in one go,
+      // so no line falls between the two.
+      const heard = new EventEmitter<{ record: [HistoryRecord]; gone: [] }>();
+      const written = on(heard, "record", { close: ["gone"] });
+      const stop = history.listen((record) => heard.emit("record", record));
+      const before = since === undefined ? [] : history.after(since);
+      const stillHere = setInterval(() => void stream.write(": still here\n\n"), quietAtMost);
       stream.onAbort(() => {
-        stop();
-        wake();
+        heard.emit("gone");
       });
 
-      while (!stream.aborted) {
-        const record = waiting.shift();
-        if (record !== undefined) {
-          await stream.writeSSE({ id: record.at.toString(), data: record.line });
-          continue;
+      const send = (record: HistoryRecord) => stream.writeSSE({ id: record.at.toString(), data: record.line });
+      try {
+        for (const record of before) {
+          await send(record);
         }
-        const woken = await new Promise<boolean>((resolve) => {
-          const quiet = setTimeout(() => resolve(false), quietAtMost);
-          wake = () => {
-            clearTimeout(quiet);
-            resolve(true);
-          };
-        });
-        if (!woken) {
-          await stream.write(": still here\n\n");
+        for await (const [record] of written) {
+          await send(record);
         }
+      } finally {
+        clearInterval(stillHere);
+        stop();
       }
     });
   });

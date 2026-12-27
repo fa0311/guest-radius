@@ -1,20 +1,21 @@
 import { z } from "zod";
 
-// A length of time the way Temporal prints it, in hours and below: PT1H, PT30M.
-const LifetimeSchema = z.string().transform((text, context) => {
+// Temporal throws at what is no length of time, and at adding days and above, which have no fixed length.
+const isLifetime = (text: string) => {
   try {
     const duration = Temporal.Duration.from(text);
-    // Throws at days and above, which have no fixed length.
     Temporal.Instant.fromEpochMilliseconds(0).add(duration);
-    if (duration.sign > 0) {
-      return duration;
-    }
+    return duration.sign > 0;
   } catch {
-    // Said below.
+    return false;
   }
-  context.addIssue({ code: "custom", message: "A length of time such as PT1H" });
-  return z.NEVER;
-});
+};
+
+// A length of time the way Temporal prints it, in hours and below: PT1H, PT30M.
+const LifetimeSchema = z
+  .string()
+  .refine(isLifetime, "A length of time in hours and below, such as PT1H")
+  .transform((text) => Temporal.Duration.from(text));
 
 const EnvSchema = z
   .object({

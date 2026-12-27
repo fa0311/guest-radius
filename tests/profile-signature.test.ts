@@ -36,5 +36,5 @@ it("wraps the profile in a signature of the certificate", async () => {
 it("says why when it cannot sign", async () => {
   const sign = createProfileSigner({ certificate: join(directory, "missing.crt"), key });
 
-  await expect(sign("<plist/>")).rejects.toThrow("openssl could not sign the profile");
+  await expect(sign("<plist/>")).rejects.toThrow(/Command failed: openssl[\s\S]*missing\.crt/);
 });
