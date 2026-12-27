@@ -21,8 +21,8 @@ const EnvSchema = z
   .object({
     PORT: z.coerce.number().int().positive().default(8080),
     ACCOUNTS_PATH: z.string().default("data/accounts.json"),
-    // How long a pending password waits for a device. Left out, it waits until a device joins with it.
-    PENDING_LIFETIME: LifetimeSchema.optional(),
+    // How long a pending password waits for a device.
+    PENDING_LIFETIME: LifetimeSchema,
     WIFI_SSID: z.string().min(1),
     WIFI_DOMAIN: z.string().min(1),
     PROFILE_URL: z.url(),

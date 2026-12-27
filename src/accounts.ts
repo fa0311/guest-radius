@@ -4,15 +4,15 @@ import type { Device } from "./device.js";
 import { createPassword } from "./password.js";
 
 export type AccountsOptions = {
-  // How long a pending password waits for a device. Left out, it waits until a device joins with it.
-  pendingLifetime?: Temporal.Duration;
+  // How long a pending password waits for a device.
+  pendingLifetime: Temporal.Duration;
   now?: () => Temporal.Instant;
 };
 
 // The accounts, which last until they are revoked.
 export const createAccounts = (
   file: ReturnType<typeof createAccountFile>,
-  { pendingLifetime, now = () => Temporal.Now.instant() }: AccountsOptions = {},
+  { pendingLifetime, now = () => Temporal.Now.instant() }: AccountsOptions,
 ) => {
   const accounts = file.read();
 

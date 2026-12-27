@@ -24,7 +24,7 @@ const createMemoryFile = () => {
 // The API with its invitations, and what the internet reaches of it.
 const createApps = (sign?: (profile: string) => Promise<string | Buffer>) => {
   const links = createProfileLinks();
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: Temporal.Duration.from({ hours: 1 }) });
   const invite = createInvitations({
     ssid: "guest",
     domain: "wifi.example.com",

@@ -8,7 +8,10 @@ const createEvents = () => {
   const history = createHistory({ write: () => {} });
   const listeners = { count: 0 };
   const app = createApp({
-    accounts: createAccounts({ read: () => new Map<string, Account>(), write: () => {} }),
+    accounts: createAccounts(
+      { read: () => new Map<string, Account>(), write: () => {} },
+      { pendingLifetime: Temporal.Duration.from({ hours: 1 }) },
+    ),
     history: {
       ...history,
       listen: (listener) => {

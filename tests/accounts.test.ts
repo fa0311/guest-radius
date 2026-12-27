@@ -17,6 +17,8 @@ const createMemoryFile = () => {
   };
 };
 
+const hour = Temporal.Duration.from({ hours: 1 });
+
 const passwordOf = (accounts: ReturnType<typeof createAccounts>, username: string) => {
   const password = accounts.issue(username, "").account.pending?.password;
   if (password === undefined) {
@@ -26,7 +28,7 @@ const passwordOf = (accounts: ReturnType<typeof createAccounts>, username: strin
 };
 
 it("gives each username a pending password of its own", () => {
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour });
   const alice = accounts.issue("alice", "1001");
   const bob = accounts.issue("bob", "1002");
 
@@ -36,14 +38,14 @@ it("gives each username a pending password of its own", () => {
 });
 
 it("shows the pending password again instead of making another", () => {
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour });
   const first = accounts.issue("alice", "1001");
 
   expect(accounts.issue("alice", "1001")).toEqual({ account: first.account, issued: false });
 });
 
 it("admits a new device with the pending password, once", () => {
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour });
   const password = passwordOf(accounts, "alice");
 
   expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
@@ -57,7 +59,7 @@ it("admits a new device with the pending password, once", () => {
 });
 
 it("gives the next device a password of its own and keeps the first device on its password", () => {
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour });
   const first = passwordOf(accounts, "alice");
   accounts.join("alice", phone);
   const second = passwordOf(accounts, "alice");
@@ -68,7 +70,7 @@ it("gives the next device a password of its own and keeps the first device on it
 });
 
 it("knows nothing of a username without an account", () => {
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour });
 
   expect(accounts.admission("nobody", phone)).toEqual({ kind: "unknown" });
   expect(accounts.join("nobody", phone)).toEqual({ kind: "unknown" });
@@ -76,7 +78,7 @@ it("knows nothing of a username without an account", () => {
 });
 
 it("revokes one account with its devices and says whether it was there", () => {
-  const accounts = createAccounts(createMemoryFile());
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour });
   passwordOf(accounts, "alice");
   accounts.join("alice", phone);
   passwordOf(accounts, "bob");
@@ -89,13 +91,13 @@ it("revokes one account with its devices and says whether it was there", () => {
 
 it("picks up after a restart from what it wrote to the file", () => {
   const file = createMemoryFile();
-  const before = createAccounts(file);
+  const before = createAccounts(file, { pendingLifetime: hour });
   const password = passwordOf(before, "alice");
   before.join("alice", phone);
   passwordOf(before, "bob");
   before.revoke("bob");
 
-  const after = createAccounts(file);
+  const after = createAccounts(file, { pendingLifetime: hour });
   expect(after.list()).toEqual(before.list());
   expect(after.admission("alice", phone)).toEqual({ kind: "admitted", password });
   expect(after.admission("alice", laptop)).toEqual({ kind: "unissued" });
@@ -104,7 +106,7 @@ it("picks up after a restart from what it wrote to the file", () => {
 it("forgets a pending password no device joined with for the lifetime", () => {
   let now = Temporal.Instant.from("2026-12-10T00:00:00Z");
   const file = createMemoryFile();
-  const accounts = createAccounts(file, { pendingLifetime: Temporal.Duration.from({ hours: 1 }), now: () => now });
+  const accounts = createAccounts(file, { pendingLifetime: hour, now: () => now });
   const first = accounts.issue("alice", "1001");
   accounts.join("alice", phone);
   const second = accounts.issue("alice", "1001");
@@ -127,10 +129,7 @@ it("forgets a pending password no device joined with for the lifetime", () => {
 
 it("lets a device that was admitted in time join after the lifetime ran out", () => {
   let now = Temporal.Instant.from("2026-12-10T00:00:00Z");
-  const accounts = createAccounts(createMemoryFile(), {
-    pendingLifetime: Temporal.Duration.from({ hours: 1 }),
-    now: () => now,
-  });
+  const accounts = createAccounts(createMemoryFile(), { pendingLifetime: hour, now: () => now });
   const password = passwordOf(accounts, "alice");
 
   now = now.add({ minutes: 59, seconds: 59 });

@@ -23,14 +23,10 @@ export type Account = z.infer<typeof AccountSchema>;
 export const AccountsSchema = z.record(z.string().min(1), AccountSchema);
 
 // The account as it stands at that moment: a pending password no device has joined with for the lifetime
-// is no longer there. Without a lifetime it waits for as long as it takes.
-export const standingAt = (account: Account, now: Temporal.Instant, lifetime: Temporal.Duration | undefined): Account => {
+// is no longer there.
+export const standingAt = (account: Account, now: Temporal.Instant, lifetime: Temporal.Duration): Account => {
   const { pending, ...rest } = account;
-  return pending === undefined ||
-    lifetime === undefined ||
-    Temporal.Instant.compare(pending.createdAt.add(lifetime), now) > 0
-    ? account
-    : rest;
+  return pending === undefined || Temporal.Instant.compare(pending.createdAt.add(lifetime), now) > 0 ? account : rest;
 };
 
 // The password the device has to know: its own once it has joined, the pending one before that.

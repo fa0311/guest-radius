@@ -62,8 +62,4 @@ describe("standingAt", () => {
     const again = { ...joined, pending: { password: "second", createdAt: joinedAt } };
     expect(standingAt(again, joinedAt.add({ hours: 48 }), hour)).toEqual(joined);
   });
-
-  it("lets a pending password wait for ever without a lifetime", () => {
-    expect(standingAt(waiting, issuedAt.add({ hours: 8760 }), undefined)).toEqual(waiting);
-  });
 });
