@@ -3,12 +3,13 @@ import type { createAccountFile } from "./account-file.js";
 import type { Device } from "./device.js";
 import { createPassword } from "./password.js";
 
-// The accounts, which last until they are revoked. `pendingLifetime` is how long a pending password waits
-// for a device.
-export const createAccounts = (
-  file: ReturnType<typeof createAccountFile>,
-  { pendingLifetime }: { pendingLifetime: Temporal.Duration },
-) => {
+export type AccountsOptions = {
+  // How long a pending password waits for a device.
+  pendingLifetime: Temporal.Duration;
+};
+
+// The accounts, which last until they are revoked.
+export const createAccounts = (file: ReturnType<typeof createAccountFile>, { pendingLifetime }: AccountsOptions) => {
   const accounts = file.read();
 
   // The file keeps a pending password that waited too long until the next one takes its place, and nothing
@@ -38,8 +39,7 @@ export const createAccounts = (
       return { account, issued: true };
     },
 
-    list: (): ReadonlyMap<string, Account> =>
-      new Map([...accounts].map(([username, account]) => [username, standing(account)])),
+    list: () => new Map([...accounts].map(([username, account]) => [username, standing(account)])),
 
     // Answers whether there was such an account.
     revoke: (username: string) => {
