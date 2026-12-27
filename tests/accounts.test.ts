@@ -100,3 +100,42 @@ it("picks up after a restart from what it wrote to the file", () => {
   expect(after.admission("alice", phone)).toEqual({ kind: "admitted", password });
   expect(after.admission("alice", laptop)).toEqual({ kind: "unissued" });
 });
+
+it("forgets a pending password no device joined with for the lifetime", () => {
+  let now = Temporal.Instant.from("2026-12-10T00:00:00Z");
+  const file = createMemoryFile();
+  const accounts = createAccounts(file, { pendingLifetime: Temporal.Duration.from({ hours: 1 }), now: () => now });
+  const first = accounts.issue("alice", "1001");
+  accounts.join("alice", phone);
+  const second = accounts.issue("alice", "1001");
+
+  now = now.add({ minutes: 59 });
+  expect(accounts.issue("alice", "1002")).toEqual({ account: second.account, issued: false });
+
+  now = now.add({ minutes: 1 });
+  expect(accounts.admission("alice", laptop)).toEqual({ kind: "unissued" });
+  expect(accounts.list().get("alice")?.pending).toBeUndefined();
+  // The device that joined is still known by its own password.
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password: first.account.pending?.password });
+
+  const third = accounts.issue("alice", "1002");
+  expect(third).toMatchObject({ issued: true, account: { note: "1002", pending: { createdAt: now } } });
+  expect(third.account.pending?.password).not.toBe(second.account.pending?.password);
+  expect(third.account.devices).toHaveLength(1);
+  expect(accounts.admission("alice", laptop)).toEqual({ kind: "admitted", password: third.account.pending?.password });
+});
+
+it("lets a device that was admitted in time join after the lifetime ran out", () => {
+  let now = Temporal.Instant.from("2026-12-10T00:00:00Z");
+  const accounts = createAccounts(createMemoryFile(), {
+    pendingLifetime: Temporal.Duration.from({ hours: 1 }),
+    now: () => now,
+  });
+  const password = passwordOf(accounts, "alice");
+
+  now = now.add({ minutes: 59, seconds: 59 });
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
+  now = now.add({ seconds: 2 });
+  expect(accounts.join("alice", phone)).toEqual({ kind: "joined", first: true });
+  expect(accounts.admission("alice", phone)).toEqual({ kind: "admitted", password });
+});

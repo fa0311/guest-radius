@@ -18,7 +18,7 @@ const history = createHistory({
   },
 });
 const app = createApp({
-  accounts: createAccounts(createAccountFile(env.ACCOUNTS_PATH)),
+  accounts: createAccounts(createAccountFile(env.ACCOUNTS_PATH), { pendingLifetime: env.PENDING_LIFETIME }),
   history,
   invite: createInvitations({
     ssid: env.WIFI_SSID,

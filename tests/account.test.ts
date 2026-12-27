@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Account, joinedBy, passwordFor } from "../src/account.js";
+import { type Account, joinedBy, passwordFor, standingAt } from "../src/account.js";
 import { DeviceSchema } from "../src/device.js";
 
 const phone = DeviceSchema.parse("aaaaaaaaaaaa");
@@ -44,5 +44,26 @@ describe("passwordFor", () => {
 
   it("is missing for a new device once the pending password is taken", () => {
     expect(passwordFor(joined, laptop)).toBeUndefined();
+  });
+});
+
+describe("standingAt", () => {
+  const hour = Temporal.Duration.from({ hours: 1 });
+
+  it("keeps a pending password that has waited for less than the lifetime", () => {
+    expect(standingAt(waiting, issuedAt.add({ minutes: 59 }), hour)).toEqual(waiting);
+  });
+
+  it("drops a pending password once it has waited for the lifetime", () => {
+    expect(standingAt(waiting, issuedAt.add(hour), hour)).toEqual({ note: "", devices: [] });
+  });
+
+  it("keeps the devices that joined, however long ago", () => {
+    const again = { ...joined, pending: { password: "second", createdAt: joinedAt } };
+    expect(standingAt(again, joinedAt.add({ hours: 48 }), hour)).toEqual(joined);
+  });
+
+  it("lets a pending password wait for ever without a lifetime", () => {
+    expect(standingAt(waiting, issuedAt.add({ hours: 8760 }), undefined)).toEqual(waiting);
   });
 });

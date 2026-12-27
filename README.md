@@ -13,6 +13,7 @@ An account belongs to a username, which you choose, and lasts until it is revoke
 - Issuing gives the account a pending password. The first new device that joins with it takes it, and is known by its MAC address from then on.
 - A device that has joined gets in with its own password only. A new device needs a new pending password.
 - There is one pending password at a time: issuing again answers the one that is still waiting.
+- With `PENDING_LIFETIME`, a pending password no device has joined with in that time is gone: no device joins with it, and issuing again gives a new one. A device that has joined keeps its password.
 - Revoking an account keeps its devices from joining again. A device that is connected stays until it reconnects.
 
 A username is matched in lowercase, because a phone likes to capitalise what a guest types.
@@ -135,6 +136,7 @@ services:
 | `ACCOUNTS_PATH`    | API        | The JSON file the accounts are kept in. Default `data/accounts.json` |
 | `WIFI_SSID`        | API        | The name of the Wi-Fi. Required                                      |
 | `WIFI_DOMAIN`      | API        | The domain of the certificate of FreeRADIUS. Required                |
+| `PENDING_LIFETIME` | API        | Optional. How long a pending password waits for a device, as an ISO 8601 duration of hours and below: `PT1H` |
 | `PROFILE_URL`      | API        | Where the internet reaches `PROFILE_PORT`. Required                  |
 | `PROFILE_PORT`     | API        | Port the profiles are served on. Default `8081`                      |
 | `PROFILE_CERTIFICATE` | API     | Optional. The certificate that signs the profiles, with its chain    |
