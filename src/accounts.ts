@@ -3,22 +3,17 @@ import type { createAccountFile } from "./account-file.js";
 import type { Device } from "./device.js";
 import { createPassword } from "./password.js";
 
-export type AccountsOptions = {
-  // How long a pending password waits for a device.
-  pendingLifetime: Temporal.Duration;
-  now?: () => Temporal.Instant;
-};
-
-// The accounts, which last until they are revoked.
+// The accounts, which last until they are revoked. `pendingLifetime` is how long a pending password waits
+// for a device.
 export const createAccounts = (
   file: ReturnType<typeof createAccountFile>,
-  { pendingLifetime, now = () => Temporal.Now.instant() }: AccountsOptions,
+  { pendingLifetime }: { pendingLifetime: Temporal.Duration },
 ) => {
   const accounts = file.read();
 
   // The file keeps a pending password that waited too long until the next one takes its place, and nothing
   // but `join` sees it there.
-  const standing = (account: Account) => standingAt(account, now(), pendingLifetime);
+  const standing = (account: Account) => standingAt(account, Temporal.Now.instant(), pendingLifetime);
 
   const keep = (username: string, account: Account) => {
     accounts.set(username, account);
@@ -36,7 +31,7 @@ export const createAccounts = (
       }
       const account = {
         note,
-        pending: { password: createPassword(), createdAt: now() },
+        pending: { password: createPassword(), createdAt: Temporal.Now.instant() },
         devices: existing?.devices ?? [],
       };
       keep(username, account);
@@ -73,7 +68,7 @@ export const createAccounts = (
       if (account === undefined) {
         return { kind: "unknown" as const };
       }
-      const joined = joinedBy(account, device, now());
+      const joined = joinedBy(account, device, Temporal.Now.instant());
       keep(username, joined);
       return { kind: "joined" as const, first: joined.devices.length > account.devices.length };
     },
